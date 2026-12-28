@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Temel -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Ekran suresi / uygulama kullanimi -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tool:ignore="ProtectedPermissions" xmlns:tool="http://schemas.android.com/tools" />
+
+    <!-- Konum -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+    <!-- Seffaf ses/goruntu modulu (Bolum 3 ve 7'deki Device Owner akisiyla verilir) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+
+    <application
+        android:name=".ChildApplication"
+        android:allowBackup="false"
+        android:label="Aile Koruma"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.AileKoruma">
+
+        <!-- Kurulum / eslestirme ekrani -->
+        <activity
+            android:name=".setup.PairingActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Tam ekran kilit overlay'i: ana ekranin ustune cikar, geri tusu calismaz -->
+        <activity
+            android:name=".lock.LockOverlayActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.AileKoruma.Lock" />
+
+        <!-- Device Owner yetkisi icin zorunlu receiver -->
+        <receiver
+            android:name=".admin.ChildDeviceAdminReceiver"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin_receiver" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+                <action android:name="android.app.action.PROFILE_PROVISIONING_COMPLETE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Cihaz her acildiginda senkron servisini ve kilit durumunu yeniden kur -->
+        <receiver
+            android:name=".boot.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- FCM: anlik kilit/komut mesajlarini dinler -->
+        <service
+            android:name=".fcm.ChildFcmService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- Kilit durumunu uygulayan, kalicilik icin START_STICKY foreground servis -->
+        <service
+            android:name=".lock.LockForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+
+        <!-- Seffaf canli ses/goruntu oturumu - calisirken Android'in zorunlu
+             mikrofon/kamera bildirimi/isigi daima gorunur kalir -->
+        <service
+            android:name=".livesession.LiveSessionService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
+
+        <!-- Konum raporlama -->
+        <service
+            android:name=".location.LocationForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+    </application>
+</manifest>

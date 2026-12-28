@@ -1,0 +1,65 @@
+name: APK derle
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  build-child-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle wrapper olustur (yoksa)
+        working-directory: child-app
+        run: |
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.7
+          fi
+          chmod +x gradlew
+
+      - name: Debug APK derle
+        working-directory: child-app
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: APK'yi yukle (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aile-koruma-cocuk-debug-apk
+          path: child-app/app/build/outputs/apk/debug/*.apk
+
+  build-parent-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle wrapper olustur (yoksa)
+        working-directory: parent-app
+        run: |
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.7
+          fi
+          chmod +x gradlew
+
+      - name: Debug APK derle
+        working-directory: parent-app
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: APK'yi yukle (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aile-koruma-ebeveyn-debug-apk
+          path: parent-app/app/build/outputs/apk/debug/*.apk
