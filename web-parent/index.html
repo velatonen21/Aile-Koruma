@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Aile Koruma - Ebeveyn</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #e94560;
+    --accent2: #16c79a;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 32px;
+  }
+  header {
+    padding: 20px 16px 12px;
+    text-align: center;
+  }
+  header h1 { font-size: 20px; margin: 0 0 2px; }
+  header p { color: var(--muted); font-size: 13px; margin: 0; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 0 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #0b1222;
+    color: var(--text);
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  button {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost { background: #0b1222; color: var(--text); }
+  .status { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 16px; }
+  .device {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .device h3 { margin: 0 0 4px; font-size: 16px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; margin-bottom: 10px; }
+  .badge.locked { background: rgba(233,69,96,.18); color: #ff8fa3; }
+  .badge.open { background: rgba(22,199,154,.18); color: #5ef0c7; }
+  .row { display: flex; gap: 8px; }
+  .row button { font-size: 13px; padding: 10px; }
+  .hidden { display: none !important; }
+  .empty { text-align: center; color: var(--muted); padding: 24px 8px; font-size: 14px; }
+  .pair-code { font-size: 42px; font-weight: 700; letter-spacing: .15em; text-align: center; margin: 10px 0; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .topbar h1 { font-size: 18px; margin: 0; }
+  .link { color: var(--accent2); background: none; border: none; font-size: 13px; text-decoration: underline; width: auto; padding: 4px; }
+  .settings-toggle { text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- AYARLAR: Backend adresi -->
+  <div class="card" id="configCard">
+    <h2>Sunucu Adresi</h2>
+    <input id="baseUrlInput" placeholder="https://api.sizin-alan-adiniz.com" />
+    <button class="btn-ghost" onclick="saveBaseUrl()">Kaydet</button>
+    <div class="status" id="configStatus"></div>
+  </div>
+
+  <!-- GIRIS -->
+  <div id="loginScreen" class="hidden">
+    <header>
+      <h1>🛡️ Aile Koruma</h1>
+      <p>Ebeveyn Paneli</p>
+    </header>
+    <div class="card">
+      <h2>Giriş</h2>
+      <input id="email" type="email" placeholder="E-posta" />
+      <input id="password" type="password" placeholder="Şifre" />
+      <button class="btn-primary" onclick="login()">Giriş Yap</button>
+      <button class="btn-secondary" style="margin-top:8px" onclick="register()">Hesap Oluştur</button>
+      <div class="status" id="loginStatus"></div>
+    </div>
+    <div class="settings-toggle">
+      <button class="link" onclick="showConfig()">Sunucu adresini değiştir</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboardScreen" class="hidden">
+    <div class="topbar">
+      <h1>🛡️ Cihazlarım</h1>
+      <button class="link" onclick="logout()">Çıkış yap</button>
+    </div>
+
+    <div class="card">
+      <h2>Yeni Cihaz Ekle</h2>
+      <button class="btn-primary" onclick="startPairing()">Eşleştirme Kodu Üret</button>
+      <div id="pairResult" class="hidden">
+        <div class="pair-code" id="pairCode">------</div>
+        <p class="status" style="text-align:center">Bu kodu çocuğun cihazındaki Aile Koruma uygulamasına girin. Kod 10 dakika geçerlidir.</p>
+      </div>
+    </div>
+
+    <div id="deviceList"></div>
+    <div id="emptyState" class="empty hidden">Henüz bağlı cihaz yok.</div>
+
+    <div style="text-align:center; margin-top: 10px;">
+      <button class="link" onclick="loadDevices()">🔄 Yenile</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Ekran süresi modali (basit prompt tabanlı, bagimsizlik icin) -->
+
+<script>
+const STORAGE_KEY_BASE_URL = 'aile_koruma_base_url';
+const STORAGE_KEY_TOKEN = 'aile_koruma_token';
+
+function baseUrl() {
+  return localStorage.getItem(STORAGE_KEY_BASE_URL) || '';
+}
+function token() {
+  return localStorage.getItem(STORAGE_KEY_TOKEN) || '';
+}
+
+function saveBaseUrl() {
+  const v = document.getElementById('baseUrlInput').value.trim().replace(/\/$/, '');
+  if (!v) {
+    document.getElementById('configStatus').textContent = 'Lütfen bir adres girin.';
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY_BASE_URL, v);
+  document.getElementById('configStatus').textContent = 'Kaydedildi.';
+  renderRoute();
+}
+
+function showConfig() {
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('dashboardScreen').classList.add('hidden');
+  document.getElementById('configCard').classList.remove('hidden');
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(baseUrl() + path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token() ? { Authorization: 'Bearer ' + token() } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+  return data;
+}
+
+async function login() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const statusEl = document.getElementById('loginStatus');
+  statusEl.textContent = 'Giriş yapılıyor...';
+  try {
+    const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    localStorage.setItem(STORAGE_KEY_TOKEN, data.token);
+    renderRoute();
+  } catch (e) {
+    statusEl.textContent = 'Hata: ' + e.message;
+  }
+}
+
+async function register() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const statusEl = document.getElementById('loginStatus');
+  statusEl.textContent = 'Hesap oluşturuluyor...';
+  try {
+    const data = await api('/auth/register', { method: 'POST', body: JSON.stringify({ email, password, familyName: 'Ailem' }) });
+    localStorage.setItem(STORAGE_KEY_TOKEN, data.token);
+    renderRoute();
+  } catch (e) {
+    statusEl.textContent = 'Hata: ' + e.message;
+  }
+}
+
+function logout() {
+  localStorage.removeItem(STORAGE_KEY_TOKEN);
+  renderRoute();
+}
+
+async function startPairing() {
+  try {
+    const data = await api('/devices/pair/start', { method: 'POST' });
+    document.getElementById('pairCode').textContent = data.code;
+    document.getElementById('pairResult').classList.remove('hidden');
+  } catch (e) {
+    alert('Hata: ' + e.message);
+  }
+}
+
+async function loadDevices() {
+  const listEl = document.getElementById('deviceList');
+  const emptyEl = document.getElementById('emptyState');
+  try {
+    const data = await api('/devices');
+    const devices = data.devices || [];
+    if (devices.length === 0) {
+      listEl.innerHTML = '';
+      emptyEl.classList.remove('hidden');
+      return;
+    }
+    emptyEl.classList.add('hidden');
+    listEl.innerHTML = devices.map(renderDevice).join('');
+  } catch (e) {
+    listEl.innerHTML = '<div class="status">Cihazlar yüklenemedi: ' + e.message + '</div>';
+  }
+}
+
+function renderDevice(d) {
+  const locked = d.state && d.state.locked;
+  return `
+    <div class="card device">
+      <span class="badge ${locked ? 'locked' : 'open'}">${locked ? '🔒 Kilitli' : '✅ Açık'}</span>
+      <h3>${escapeHtml(d.deviceModel || 'Bilinmeyen cihaz')}</h3>
+      <div class="row">
+        <button class="btn-${locked ? 'secondary' : 'primary'}" onclick="toggleLock('${d.id}', ${!locked})">
+          ${locked ? 'Kilidi Aç' : 'Kilitle'}
+        </button>
+        <button class="btn-ghost" onclick="setScreenTime('${d.id}')">Ekran Süresi</button>
+        <button class="btn-ghost" onclick="liveAudio('${d.id}')">Canlı Dinle</button>
+      </div>
+    </div>`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+async function toggleLock(deviceId, lock) {
+  try {
+    await api(`/commands/${deviceId}/${lock ? 'lock' : 'unlock'}`, {
+      method: 'POST',
+      body: JSON.stringify(lock ? { reason: 'Ebeveyn tarafından kilitlendi' } : {}),
+    });
+    loadDevices();
+  } catch (e) {
+    alert('Hata: ' + e.message);
+  }
+}
+
+async function setScreenTime(deviceId) {
+  const pkg = prompt('Uygulama paket adı (örn: com.instagram.android):');
+  if (!pkg) return;
+  const minutes = prompt('Günlük dakika limiti:');
+  if (!minutes) return;
+  try {
+    await api(`/commands/${deviceId}/screen-time`, {
+      method: 'POST',
+      body: JSON.stringify({ limits: { [pkg]: parseInt(minutes, 10) } }),
+    });
+    alert('Limit gönderildi.');
+  } catch (e) {
+    alert('Hata: ' + e.message);
+  }
+}
+
+async function liveAudio(deviceId) {
+  if (!confirm('Çocuğun cihazında 2 dakikalık şeffaf (bildirimli) canlı dinleme başlatılacak. Onaylıyor musun?')) return;
+  try {
+    await api(`/commands/${deviceId}/live-session`, {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'audio', durationSeconds: 120 }),
+    });
+    alert('Canlı dinleme isteği gönderildi.');
+  } catch (e) {
+    alert('Hata: ' + e.message);
+  }
+}
+
+function renderRoute() {
+  document.getElementById('configCard').classList.toggle('hidden', !!baseUrl());
+  document.getElementById('baseUrlInput').value = baseUrl();
+  if (!baseUrl()) return;
+
+  if (token()) {
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('dashboardScreen').classList.remove('hidden');
+    loadDevices();
+  } else {
+    document.getElementById('loginScreen').classList.remove('hidden');
+    document.getElementById('dashboardScreen').classList.add('hidden');
+  }
+}
+
+renderRoute();
+</script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Aile Koruma</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #e94560;
+    --accent2: #16c79a;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 16px; }
+  header { text-align: center; padding: 20px 0 12px; }
+  header h1 { font-size: 20px; margin: 0 0 2px; }
+  header p { color: var(--muted); font-size: 13px; margin: 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  input {
+    width: 100%;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #0b1222;
+    color: var(--text);
+    font-size: 24px;
+    text-align: center;
+    letter-spacing: .3em;
+    margin-bottom: 10px;
+  }
+  button {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-ghost { background: #0b1222; color: var(--text); border: 1px solid var(--border); }
+  .status { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 16px; text-align: center; }
+  .hidden { display: none !important; }
+  .warn {
+    background: rgba(250, 204, 21, .12);
+    border: 1px solid rgba(250, 204, 21, .4);
+    color: #fde68a;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+  .lock-overlay {
+    position: fixed; inset: 0; background: #0b1020;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 32px; z-index: 999;
+  }
+  .lock-overlay .icon { font-size: 64px; margin-bottom: 16px; }
+  .status-ok { color: #5ef0c7; }
+  .status-lock { color: #ff8fa3; }
+  .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; background: rgba(255,255,255,.06); margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="warn">
+    ⚠️ <b>Önemli sınır:</b> Bu sayfa bir web uygulamasıdır. Koruma, yalnızca bu sayfa <b>açık ve ekranda görünür</b> olduğu
+    sürece çalışır. Telefon kilitlenince, başka bir uygulamaya geçilince veya sayfa kapatılınca hiçbir engelleme
+    devam etmez. Gerçek, kalıcı kilit/izin koruması için native Android uygulaması gerekir.
+  </div>
+
+  <!-- EŞLEŞTİRME -->
+  <div id="pairScreen" class="hidden">
+    <header>
+      <h1>🛡️ Aile Koruma</h1>
+      <p>Cihaz Kurulumu</p>
+    </header>
+    <div class="card">
+      <h2>Sunucu Adresi</h2>
+      <input id="baseUrlInput" style="font-size:15px; letter-spacing:normal; text-align:left;" placeholder="https://api.sizin-alan-adiniz.com" />
+      <button class="btn-ghost" onclick="saveBaseUrl()">Kaydet</button>
+    </div>
+    <div class="card">
+      <h2>Eşleştirme Kodu</h2>
+      <input id="codeInput" inputmode="numeric" maxlength="6" placeholder="000000" />
+      <button class="btn-primary" onclick="pair()">Ailemle Eşleştir</button>
+      <div class="status" id="pairStatus"></div>
+    </div>
+  </div>
+
+  <!-- DURUM -->
+  <div id="statusScreen" class="hidden">
+    <header>
+      <h1>🛡️ Aile Koruma</h1>
+      <p>Bu cihaz ailenize bağlı</p>
+    </header>
+    <div class="card" style="text-align:center">
+      <div id="statusIcon" style="font-size:48px">✅</div>
+      <div id="statusText" class="status-ok" style="font-size:18px; font-weight:600; margin-top:8px">Açık</div>
+      <div class="pill" id="lastSync">—</div>
+    </div>
+    <button class="btn-ghost" onclick="unpair()">Bu cihazın eşleşmesini kaldır</button>
+  </div>
+
+  <!-- KİLİT EKRANI (sayfa açıkken) -->
+  <div id="lockOverlay" class="lock-overlay hidden">
+    <div class="icon">🔒</div>
+    <div style="font-size:20px; font-weight:700;">Cihaz Kilitli</div>
+    <div id="lockReason" style="color: var(--muted); margin-top:8px; font-size:14px;"></div>
+  </div>
+
+</div>
+
+<script>
+const STORAGE_BASE_URL = 'aile_koruma_child_base_url';
+const STORAGE_DEVICE_ID = 'aile_koruma_child_device_id';
+const STORAGE_TOKEN = 'aile_koruma_child_token';
+
+function baseUrl() { return localStorage.getItem(STORAGE_BASE_URL) || ''; }
+function deviceId() { return localStorage.getItem(STORAGE_DEVICE_ID) || ''; }
+function token() { return localStorage.getItem(STORAGE_TOKEN) || ''; }
+
+function saveBaseUrl() {
+  const v = document.getElementById('baseUrlInput').value.trim().replace(/\/$/, '');
+  if (v) localStorage.setItem(STORAGE_BASE_URL, v);
+}
+
+async function pair() {
+  const code = document.getElementById('codeInput').value.trim();
+  const statusEl = document.getElementById('pairStatus');
+  if (!baseUrl()) { statusEl.textContent = 'Önce sunucu adresini kaydedin.'; return; }
+  if (code.length !== 6) { statusEl.textContent = '6 haneli kodu girin.'; return; }
+  statusEl.textContent = 'Bağlanıyor...';
+  try {
+    const res = await fetch(baseUrl() + '/devices/pair/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, fcmToken: 'web-' + Math.random().toString(36).slice(2), deviceModel: navigator.userAgent.slice(0, 40) }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Hata');
+    localStorage.setItem(STORAGE_DEVICE_ID, data.deviceId);
+    localStorage.setItem(STORAGE_TOKEN, data.token);
+    render();
+    startPolling();
+  } catch (e) {
+    statusEl.textContent = 'Hata: ' + e.message;
+  }
+}
+
+function unpair() {
+  if (!confirm('Eşleşmeyi kaldırmak istediğine emin misin? Ebeveynin yeni bir kod üretmesi gerekecek.')) return;
+  localStorage.removeItem(STORAGE_DEVICE_ID);
+  localStorage.removeItem(STORAGE_TOKEN);
+  render();
+}
+
+async function fetchState() {
+  try {
+    const res = await fetch(`${baseUrl()}/devices/${deviceId()}/state`, {
+      headers: { Authorization: 'Bearer ' + token() },
+    });
+    if (!res.ok) return;
+    const state = await res.json();
+    applyState(state);
+  } catch (e) {
+    // ag hatasi - sessizce yeniden dene, fail-safe: mevcut ekran degismez
+  }
+}
+
+function applyState(state) {
+  const overlay = document.getElementById('lockOverlay');
+  const icon = document.getElementById('statusIcon');
+  const text = document.getElementById('statusText');
+  const lastSync = document.getElementById('lastSync');
+
+  if (state.locked) {
+    overlay.classList.remove('hidden');
+    document.getElementById('lockReason').textContent = state.lockReason || 'Ebeveyn tarafından kilitlendi';
+    icon.textContent = '🔒';
+    text.textContent = 'Kilitli';
+    text.className = 'status-lock';
+  } else {
+    overlay.classList.add('hidden');
+    icon.textContent = '✅';
+    text.textContent = 'Açık';
+    text.className = 'status-ok';
+  }
+  lastSync.textContent = 'Son senkron: ' + new Date().toLocaleTimeString('tr-TR');
+}
+
+let pollTimer = null;
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  fetchState();
+  // Not: gercek anlik FCM push web'de yoktur; burada sayfa acikken
+  // her 10 saniyede bir sunucuya sorup senkron taklit edilir.
+  pollTimer = setInterval(fetchState, 10000);
+}
+
+function render() {
+  document.getElementById('baseUrlInput').value = baseUrl();
+  const paired = !!(deviceId() && token());
+  document.getElementById('pairScreen').classList.toggle('hidden', paired);
+  document.getElementById('statusScreen').classList.toggle('hidden', !paired);
+  if (paired) startPolling();
+}
+
+render();
+</script>
+</body>
+</html>
